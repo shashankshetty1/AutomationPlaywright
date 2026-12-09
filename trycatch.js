@@ -10,6 +10,8 @@ console.log(number); // This will throw an error because 'number' is not a strin
 
 } catch (error) {
     console.log("Something went wrong!");
+
+    
 }
 
 
