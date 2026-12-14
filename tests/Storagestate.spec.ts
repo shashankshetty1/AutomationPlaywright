@@ -12,14 +12,10 @@ test("Creating the StorageState", async ({ page }) => {
     await page.getByPlaceholder("Password").fill("admin123");
 
     await page.getByRole("button", { name: "Login" }).click();
-
+    
 
     // Wait for the application to load
     await page.waitForLoadState("networkidle");
-    
 
-    // Save the storage state to a file
-
-    await page.context().storageState({ path: "storageState.json" });
 
 });
