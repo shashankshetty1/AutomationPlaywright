@@ -21,8 +21,6 @@ export class LoginPage {
 
     }
 
-
-
 async login(username, password) {
     await this.usernameInput.fill(username);
     await this.passwordInput.fill(password);
