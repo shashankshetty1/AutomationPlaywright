@@ -1,81 +1,67 @@
+
 import { defineConfig, devices } from '@playwright/test';
 
-/**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-// import dotenv from 'dotenv';
-// import path from 'path';
-// dotenv.config({ path: path.resolve(__dirname, '.env') });
-
-/**
- * See https://playwright.dev/docs/test-configuration.
- */
 export default defineConfig({
+
+  // Folder containing all test files
   testDir: './tests',
-  /* Run tests in files in parallel */
+
+  // Run tests in parallel
   fullyParallel: true,
-  /* Fail the build on CI if you accidentally left test.only in the source code. */
+
+  // Prevent test.only from being used in CI
   forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
+
+  // Retry failed tests twice only in CI
   retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
+
+  // Use only one worker in CI
   workers: process.env.CI ? 1 : undefined,
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
+
+  // Generate HTML test report
   reporter: 'html',
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+
+  // Common settings for all browser projects
   use: {
-    /* Base URL to use in actions like `await page.goto('')`. */
-    // baseURL: 'http://localhost:3000',
-
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
+    // Capture trace when a test fails on retry
     trace: 'on-first-retry',
-    screenshot: 'only-on-failure',
 
+    // Capture screenshot only when a test fails
+    screenshot: 'only-on-failure',
   },
 
-  /* Configure projects for major browsers */
+  // Browser and authentication setup
   projects: [
+
+    // Setup project: Login and save authentication state
+    {
+      name: 'setup',
+
+      // Run only the storage state setup test
+      testMatch: /Storagestate\.spec\.ts/,
+
+      // Start without any existing authentication
+      use: {
+        storageState: {
+          cookies: [],
+          origins: [],
+        },
+      },
+    },
+
+    // Chromium project: Run tests using saved login session
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+
+      use: {
+        ...devices['Desktop Chrome'],
+
+        // Reuse the authentication state saved by setup
+        storageState: 'test-data/storage.json',
+      },
+
+      // Run setup project before Chromium tests
+      dependencies: ['setup'],
     },
-
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
-
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
-    },
-
-    /* Test against mobile viewports. */
-    // {
-    //   name: 'Mobile Chrome',
-    //   use: { ...devices['Pixel 5'] },
-    // },
-    // {
-    //   name: 'Mobile Safari',
-    //   use: { ...devices['iPhone 12'] },
-    // },
-
-    /* Test against branded browsers. */
-    // {
-    //   name: 'Microsoft Edge',
-    //   use: { ...devices['Desktop Edge'], channel: 'msedge' },
-    // },
-    // {
-    //   name: 'Google Chrome',
-    //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-    // },
   ],
-
-  /* Run your local dev server before starting the tests */
-  // webServer: {
-  //   command: 'npm run start',
-  //   url: 'http://localhost:3000',
-  //   reuseExistingServer: !process.env.CI,
-  // },
 });

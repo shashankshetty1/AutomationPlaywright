@@ -1,21 +1,24 @@
 
 import { test, expect } from '@playwright/test';
+import { LoginPage } from '../pages/LoginPage';
+import testdata from '../test-data/testdata.json';
 
 // Creating the Storage State
 test("Creating the StorageState", async ({ page }) => {
 
     // Login to application
-    await page.goto("https://opensource-demo.orangehrmlive.com/web/index.php/auth/login");
+ const loginPage = new LoginPage(page);    
 
-    await page.getByPlaceholder("Username").fill("Admin");
+ // Open login page
+    await loginPage.open();
 
-    await page.getByPlaceholder("Password").fill("admin123");
+    await loginPage.login(testdata.validUser.username, testdata.validUser.password);
+   
+    await expect(page).toHaveURL(
+        'https://opensource-demo.orangehrmlive.com/web/index.php/dashboard/index'
+    );
 
-    await page.getByRole("button", { name: "Login" }).click();
-    
-
-    // Wait for the application to load
-    await page.waitForLoadState("networkidle");
-
+    //storage state
+    await page.context().storageState({ path: 'test-data/storage.json' });
 
 });
