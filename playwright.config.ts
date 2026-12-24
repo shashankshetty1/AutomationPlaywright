@@ -30,38 +30,58 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
 
-  // Browser and authentication setup
-  projects: [
+//   // Browser and authentication setup
+//   projects: [
 
-    // Setup project: Login and save authentication state
-    {
-      name: 'setup',
+//     // Setup project: Login and save authentication state                Turned OFF
+//     { 
+//       name: 'setup',
 
-      // Run only the storage state setup test
-      testMatch: /Storagestate\.spec\.ts/,
+//       // Run only the storage state setup test
+//       testMatch: /Storagestate\.spec\.ts/,
 
-      // Start without any existing authentication
-      use: {
-        storageState: {
-          cookies: [],
-          origins: [],
-        },
+//       // Start without any existing authentication
+//       use: {
+//         storageState: {
+//           cookies: [],
+//           origins: [],
+//         },
+//       },
+//     },
+
+//     // Chromium project: Run tests using saved login session
+//     {
+//       name: 'chromium',
+
+//       use: {
+//         ...devices['Desktop Chrome'],
+
+//         // Reuse the authentication state saved by setup
+//         storageState: 'test-data/storage.json',
+//       },
+
+//       // Run setup project before Chromium tests
+//       dependencies: ['setup'],
+//     },
+//   ],
+// });
+
+
+
+// Browser and authentication setup                              Turnerd On
+projects: [
+  {
+    name: 'chromium',
+
+    use: {
+      ...devices['Desktop Chrome'],
+
+      // Start without a saved authentication session
+      storageState: {
+        cookies: [],
+        origins: [],
       },
     },
-
-    // Chromium project: Run tests using saved login session
-    {
-      name: 'chromium',
-
-      use: {
-        ...devices['Desktop Chrome'],
-
-        // Reuse the authentication state saved by setup
-        storageState: 'test-data/storage.json',
-      },
-
-      // Run setup project before Chromium tests
-      dependencies: ['setup'],
-    },
-  ],
+  },
+],
 });
