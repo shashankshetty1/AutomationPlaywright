@@ -1,7 +1,16 @@
 
 import { test, expect } from '@playwright/test';
 
+import { BigQuery } from '@google-cloud/bigquery';
+import fs from 'fs';
+import path from 'path';
+const bigquery = new BigQuery({
+    projectId: 'us-eng-vna-leapfocc-dev'
+})
+
 test('Power BI - Executive Dashboard and Biosolids T&D Validation', async ({ page }) => {
+
+     test.setTimeout(180000); // 3 minutes
 
     // ==========================================
     // 1. Open Power BI and Login
@@ -33,57 +42,135 @@ test('Power BI - Executive Dashboard and Biosolids T&D Validation', async ({ pag
 
     console.log('MFA successful. Power BI login completed.');
 
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    // ==========================================
-    // 2. Navigate to Power BI Report
-    // ==========================================
+    await expect( page.getByRole('button', { name: /Cost Effective - Biosolids T&D/ })).toBeVisible({ timeout: 60000 });
 
-    await page.goto(
-        'https://app.powerbi.com/groups/me/apps/235db2ff-7807-48d8-8927-c01fc32e9c66/reports/1f30586a-653c-4b7f-ac8a-2567ec422291/d61aa53f3698408b0090?ctid=c4ad28ac-0163-4979-96e0-cfdb5a29b702&experience=power-bi'
-    );
-
-    // Select Executive Dashboard
-    await page.getByRole('button', { name: 'Executive Dashboard' }).click();
-
-    // Select Biosolids T&D Dashboard
     await page.getByRole('button', { name: 'Cost Effective - Biosolids T&D' }).click();
 
+    // Wait for the dashboard to load
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForTimeout(10000); // Wait for 5 seconds to ensure all elements are loaded
 
-    // ==========================================
-    // 3. Interact with Month Slicer
-    // ==========================================
+    console.log("Dashboard loaded successfully");
 
-    const monthSlicer = page.getByRole('group').filter({
-        hasText: 'MonthNameShort(Not yet applied) Dec'
-    });
+ ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    await monthSlicer.getByTestId('slicer-dropdown').click();
+    await page.getByTestId('slicer-dropdown').nth(1).click();
+    await page.locator('span').filter({ hasText: '2026' }).click();
 
-    // Select December
-    await page.locator(
-        'div:nth-child(2) > .slicerItemContainer > .slicerCheckbox > .glyphicon'
-    ).click();
+    // Open Month slicer
+const monthSlicer = page.locator(
+    '[role="combobox"][aria-label="MonthNameShort"]:visible'
+).first();
 
-    // Select February
-    const februarySlicer = page.getByRole('group').filter({
-        hasText: 'MonthNameShort(Not yet applied) Feb'
-    });
+await expect(monthSlicer).toBeVisible({ timeout: 30000 });
+await monthSlicer.click();
 
-    await februarySlicer.getByTestId('slicer-dropdown').click();
+// Select December
+await page.getByText('Dec', { exact: true }).click();
 
-    await page.locator(
-        'div:nth-child(8) > .slicerItemContainer > .slicerCheckbox > .glyphicon'
-    ).click();
+ ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+    const locator = page.locator("body > div:nth-child(1) > root:nth-child(1) > mat-sidenav-container:nth-child(5) > mat-sidenav-content:nth-child(2) > tri-shell-panel-outlet:nth-child(3) > tri-item-renderer-panel:nth-child(1) > tri-extension-panel-outlet:nth-child(1) > mat-sidenav-container:nth-child(1) > mat-sidenav-content:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > tri-shell:nth-child(2) > tri-item-renderer:nth-child(1) > tri-extension-page-outlet:nth-child(1) > div:nth-child(2) > report:nth-child(2) > exploration-container:nth-child(1) > div:nth-child(1) > div:nth-child(1) > docking-container:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > exploration-host:nth-child(1) > div:nth-child(1) > div:nth-child(2) > exploration:nth-child(1) > div:nth-child(1) > explore-canvas:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2) > visual-container-repeat:nth-child(3) > visual-container:nth-child(42) > transform:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(1) > visual-modern:nth-child(1) > div:nth-child(1) > svg:nth-child(2) > g:nth-child(1) > text:nth-child(1)");
 
-    // ==========================================
-    // 4. Interact with Dashboard Visual
-    // ==========================================
+    const content0 = await locator.textContent();
 
-    const dashboardVisual = page.locator(
-        '#container4324a88f-f9d3-9eed-8d1e-429c501050b7 > .tile > .fill'
+    console.log("Extracted Content:", content0);
+
+//////////////////////////////////////////////////////////////////////////
+// ==========================================
+//  BigQuery - Fetch December 2026 Actual
+// ==========================================
+// Read BigQuery JSON results
+const resultPath = path.join(
+    process.cwd(),
+    'test-data',
+    'biosolids_result.json'
+);
+
+const bigQueryRows = JSON.parse(
+    fs.readFileSync(resultPath, 'utf8')
+);
+
+// Get December 2026 record
+const decemberData = bigQueryRows.find(
+    (row: any) => Number(row.Month) === 202612
+);
+
+if (!decemberData) {
+    throw new Error('December 2026 data not found in BigQuery JSON');
+}
+
+// Expected BigQuery values
+const monthlyActual = Number(decemberData.Monthly_Actual);
+const cumulativeActual = Number(decemberData.Cumulative_Actual);
+
+// Convert Power BI display value into a number
+function parsePowerBIValue(value: string | null): number {
+    if (!value) {
+        throw new Error('Power BI content is empty');
+    }
+
+    const isNegative = value.includes('(') && value.includes(')');
+    const cleanedValue = value
+        .replace(/[,$()\s]/g, '')
+        .toUpperCase();
+
+    let number = parseFloat(cleanedValue);
+
+    if (cleanedValue.endsWith('M')) {
+        number *= 1000000;
+    } else if (cleanedValue.endsWith('K')) {
+        number *= 1000;
+    }
+
+    return isNegative ? -number : number;
+}
+
+const powerBIValue = parsePowerBIValue(content0);
+
+// Allow 50,000 difference for values displayed rounded to 1 decimal M
+const tolerance = 50000;
+
+function validateKPI(
+    metricName: string,
+    expectedValue: number
+) {
+    const difference = Math.abs(powerBIValue - expectedValue);
+    const status = difference <= tolerance ? 'PASS' : 'FAIL';
+
+    console.log(`\n${metricName} Validation: ${status}`);
+    console.log(`Power BI Value: ${powerBIValue}`);
+    console.log(`BigQuery Value: ${expectedValue}`);
+    console.log(`Difference: ${difference}`);
+
+    console.log(
+        status === 'PASS'
+            ? `STATEMENT: Power BI ${metricName} matches the BigQuery December 2026 value.`
+            : `STATEMENT: Power BI ${metricName} does not match the BigQuery December 2026 value.`
     );
 
-    await dashboardVisual.click();
+    return status;
+}
+
+console.log('\n========== BIOSOLIDS KPI VALIDATION ==========');
+
+console.log('December Monthly Actual:', monthlyActual);
+console.log('December Cumulative Actual:', cumulativeActual);
+
+const monthlyStatus = validateKPI(
+    'Monthly Actual',
+    monthlyActual
+);
+
+const cumulativeStatus = validateKPI(
+    'Cumulative Actual',
+    cumulativeActual
+);
+
+console.log('\n========== FINAL VALIDATION RESULT ==========');
+console.log('Monthly Actual:', monthlyStatus);
+console.log('Cumulative Actual:', cumulativeStatus);
 
 });
